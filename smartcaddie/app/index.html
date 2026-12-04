@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b4f44">
+<title>Smart Caddie · Espace client</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7.5' fill='%231b4f44'/%3E%3Cpath d='M6.4 10.7h3.3l3 10h10l2.4-7.4H11' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='13.3' cy='24.2' r='1.5' fill='%23fff'/%3E%3Ccircle cx='21.3' cy='24.2' r='1.5' fill='%23fff'/%3E%3Ccircle cx='25.1' cy='8' r='1.5' fill='%239fdcc4'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16130f;--mute:#6b655c;--line:#ece8e0;--soft:#f7f5f0;--co:#ff5230;--ok:#0f8a5f;--warn:#e88a00;--bad:#d92d20;--brand:#1b4f44;--mint:#9fdcc4}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%}
+body{font:16px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#fbfaf7;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;line-height:1.08;letter-spacing:-.01em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto}
+.top{flex:none;display:flex;align-items:center;gap:8px;padding:max(12px,env(safe-area-inset-top)) 18px 8px;font:800 16px Sora,Inter,sans-serif}
+.top svg{width:28px;height:28px}
+.st{margin-left:auto;font:600 12px Inter,sans-serif;padding:5px 10px;border-radius:999px;background:#f1eee8;color:var(--mute);white-space:nowrap}
+.st.on{background:#dff3ea;color:#0b6b49}.st.off{background:#fde4e1;color:#b42318}
+.pc{flex:1;overflow:auto;padding:4px 18px 24px}
+.pc h3{font-size:24px;font-weight:800}
+.nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:#fff;padding:6px 6px max(10px,env(safe-area-inset-bottom))}
+.nav button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:#8a847a;min-height:50px;justify-content:center;border-radius:12px;transition:transform .15s}
+.nav button.on{color:var(--brand)}.nav svg{width:22px;height:22px}.nav button:active{transform:scale(.9)}
+.hello small{display:block;color:var(--mute);font-size:13px}.hello{margin:4px 0 14px}
+.mt{background:var(--brand);color:#fff;border-radius:20px;padding:16px 18px;margin-bottom:12px}
+.mt .v{font:800 36px Sora,Inter,sans-serif;line-height:1.1}.mt small{opacity:.8;font-size:13px}
+.bar{height:10px;border-radius:6px;background:var(--line);margin-top:8px;overflow:hidden}.mt .bar{background:rgba(255,255,255,.2)}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .5s,background .5s}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin:10px 0}
+.pts{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:10px 0}
+.pts b{font:700 18px Sora,Inter,sans-serif;color:var(--brand)}.pts span{flex:1;font-size:13px;color:var(--mute);line-height:1.3}
+.sm{height:40px;padding:0 12px;border-radius:10px;background:#dff3ea;color:#0b6b49;font-weight:600;font-size:13px}
+.cta{width:100%;height:54px;border-radius:16px;background:var(--co);color:#fff;font:700 17px Sora,Inter,sans-serif;margin-top:10px}
+.cta.dark{background:var(--ink)}.cta.green{background:var(--brand)}.cta.flat{background:none;color:var(--mute);height:44px;font:600 14px Inter,sans-serif}
+.cta:disabled{background:var(--line);color:#a39d94;opacity:1}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#f1eee8;border-radius:14px;padding:4px;margin:16px 0 8px}
+.seg button{height:42px;border-radius:10px;font-weight:600;color:var(--mute)}.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:10px}
+label.f input,.fld input{height:48px;border-radius:12px;border:1px solid #d9d3c8;padding:0 12px;font:16px Inter,sans-serif;background:#fff;color:var(--ink)}
+label.f input{display:block;width:100%;margin-top:4px}
+.fld{display:flex;gap:8px;margin:10px 0}.fld input{flex:1}
+.step{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:10px 0}
+.step b{font:800 26px Sora,Inter,sans-serif}.step button{width:46px;height:46px;border-radius:12px;background:#f1eee8;font:700 22px Sora,Inter,sans-serif}
+.li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.li>button:first-child{display:flex;gap:10px;align-items:center;flex:1;text-align:left;padding:12px 4px;font-size:15px}
+.li .x{color:#a39d94;font-size:22px;width:44px;height:44px}
+.ck{width:18px;height:18px;border-radius:6px;border:2px solid #cfc9bd;flex:none;display:grid;place-items:center}
+.ck.on{background:var(--ok);border-color:var(--ok)}.ck.on::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.done{text-decoration:line-through;color:#a39d94}
+.th{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;flex:none}
+.row-i{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;background:#fff;border:1px solid var(--line);margin-bottom:8px}
+.row-i.new{animation:in .5s cubic-bezier(.2,1.4,.4,1)}@keyframes in{from{transform:translateX(-30px) scale(.96);opacity:0;background:#dff3ea}}
+.nm{flex:1}.nm b{display:block;font-size:15px;font-weight:600}.nm small{color:var(--mute);font-size:13px}
+.pr{font-weight:700;white-space:nowrap}.qty{font-size:12px;font-weight:600;color:var(--mute);background:#f1eee8;border-radius:8px;padding:1px 7px}
+.pend{display:flex;align-items:center;gap:12px;background:#fff3e0;border:2px dashed var(--warn);border-radius:14px;padding:10px 12px;margin-bottom:10px}
+.pend small{color:#8a5300;font-size:13px}
+.rc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;width:100%;text-align:left;display:block}
+.rc b{font:700 16px Sora,Inter,sans-serif}.rc small{color:var(--mute);font-size:13px}
+.tk{font:12.5px/1.5 "JetBrains Mono",Consolas,monospace;background:#fff;padding:12px;border-radius:4px;white-space:pre;overflow-x:auto;border-top:3px dashed #d9d3c8;text-align:left;margin-top:8px}
+.cam{position:relative;height:240px;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2c4f46,#0f1f1b);margin:10px 0;display:grid;place-items:center;color:#fff;font-weight:600;text-align:center;width:100%}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam::after{content:"";position:absolute;left:40px;right:40px;height:2px;background:var(--mint);box-shadow:0 0 12px var(--mint);animation:las 1.6s ease-in-out infinite alternate;top:40px;z-index:2}
+.cam span{position:relative;z-index:3;padding:0 20px}
+@keyframes las{to{top:200px}}
+.found{display:flex;align-items:center;gap:12px}
+.note{font-size:13px;color:var(--mute)}
+.sheet{position:fixed;inset:0;background:rgba(22,19,15,.45);display:flex;align-items:flex-end;justify-content:center;z-index:40;animation:fade .2s}
+.sheet>div{background:#fbfaf7;width:100%;max-width:520px;border-radius:26px 26px 0 0;padding:22px 20px max(26px,env(safe-area-inset-bottom));animation:up .35s cubic-bezier(.2,1.2,.4,1);max-height:90vh;overflow:auto}
+@keyframes up{from{transform:translateY(100%)}}@keyframes fade{from{opacity:0}}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--brand);animation:sp 1s linear infinite;margin:20px auto}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ring{width:70px;height:70px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin:0 auto 14px;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:15px;animation:tst 2.8s forwards;z-index:50;max-width:92vw;text-align:center}
+@keyframes tst{0%{opacity:0;transform:translate(-50%,20px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="top">Smart Caddie</div><div class="pc"><div class="spin"></div></div></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,getDoc,setDoc,updateDoc,onSnapshot,addDoc,collection,query,where,limit,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+// Projet Firebase partagé avec P'tite Éco (collections sc_*). Ces valeurs ne sont pas secrètes.
+const app=initializeApp({apiKey:"AIzaSyAORsa3y5rFFuiAHYbQw-fmovJzRt3n2YE",authDomain:"mon-porte-monnaie-e3f0a.firebaseapp.com",projectId:"mon-porte-monnaie-e3f0a",storageBucket:"mon-porte-monnaie-e3f0a.firebasestorage.app",messagingSenderId:"852224914431",appId:"1:852224914431:web:ac815b4ac3caf654e82dca"});
+const auth=getAuth(app);
+// Base de données dans le téléphone : Firestore garde une copie hors ligne (IndexedDB).
+let db;try{db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}catch(e){db=initializeFirestore(app,{})}
+const DOMAIN='smartcaddie.ptiteeco.fr';
+
+const ICON='<svg viewBox="0 0 32 32"><rect width="32" height="32" rx="7.5" fill="#1b4f44"/><path d="M6.4 10.7h3.3l3 10h10l2.4-7.4H11" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="13.3" cy="24.2" r="1.5" fill="#fff"/><circle cx="21.3" cy="24.2" r="1.5" fill="#fff"/><circle cx="25.1" cy="8" r="1.5" fill="#9fdcc4"/></svg>';
+const CHECK='<svg width="34" height="34" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const IC={cart:'<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/>',
+scan:'<path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+list:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+me:'<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'};
+const eur=x=>Number(x||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>String(n).replace(/[^A-Za-zÀ-ÿŒœ]/g,'').slice(0,2);
+const vib=()=>{try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}};
+function toast(m){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2800)}
+const ls={get:k=>{try{return JSON.parse(localStorage.getItem('sc_'+k)||'null')}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem('sc_'+k):localStorage.setItem('sc_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- état ---------- */
+const appEl=document.getElementById('app');
+let user=null,P=null,ready=false,tab='cart',authMode='login',busy=false,sheet=null,openRc=null,found=null;
+let cart=ls.get('cart');                 // {c, t} : caddie scanné (QR code)
+let S=null,cartUnsub=null,linked=false,tries=0,lastEv=0,lastRid=null,tickets=[],ticketsUnsub=null,profUnsub=null;
+const q=new URLSearchParams(location.search);
+if(q.get('c')&&q.get('t')){cart={c:q.get('c'),t:q.get('t')};ls.set('cart',cart);history.replaceState(null,'',location.pathname)}
+
+const L=()=>P?(Array.isArray(P.list)?P.list:[]):[];
+const B=()=>P&&typeof P.budget==='number'?P.budget:40;
+const on=()=>!!(linked&&S);
+
+/* ---------- compte ---------- */
+const errFr=e=>({'auth/email-already-in-use':'Cet identifiant est déjà pris','auth/invalid-credential':'Identifiant ou code incorrect','auth/wrong-password':'Identifiant ou code incorrect','auth/user-not-found':'Identifiant ou code incorrect','auth/too-many-requests':'Trop d\'essais : réessayez dans quelques minutes','auth/network-request-failed':'Pas de connexion internet','auth/invalid-email':'Identifiant invalide'}[e.code]||'Erreur : '+(e.code||e.message));
+const normU=u=>String(u||'').trim().toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,20);
+async function doAuth(f){const u=normU(f.au.value),c=f.ac.value;
+if(u.length<3)return toast('Identifiant : 3 caractères minimum (lettres, chiffres)');
+if(!/^\d{6}$/.test(c))return toast('Le code doit faire 6 chiffres');
+busy=true;render();
+try{if(authMode==='reg'){const n=f.an.value.trim().slice(0,20);if(!n)throw{message:'Prénom manquant'};if(c!==f.ac2.value)throw{message:'Les deux codes sont différents'};
+ const cr=await createUserWithEmailAndPassword(auth,u+'@'+DOMAIN,c);
+ await setDoc(doc(db,'sc_profiles',cr.user.uid),{username:u,name:n,points:0,list:ls.get('list')||[],budget:40,created:serverTimestamp()});toast('Compte créé, bienvenue '+n+' !');authMode='login'}
+ else{await signInWithEmailAndPassword(auth,u+'@'+DOMAIN,c)}}
+catch(e){toast(e.code?errFr(e):e.message)}busy=false;render()}
+
+onAuthStateChanged(auth,u=>{user=u;ready=true;if(profUnsub){profUnsub();profUnsub=null}if(ticketsUnsub){ticketsUnsub();ticketsUnsub=null}P=null;tickets=[];
+if(u){profUnsub=onSnapshot(doc(db,'sc_profiles',u.uid),s=>{const first=!P;P=s.exists()?s.data():{username:'',name:'',points:0,list:[],budget:40};if(first&&cart&&!linked)linkCart();render()},()=>{});
+ ticketsUnsub=onSnapshot(query(collection(db,'sc_receipts'),where('uid','==',u.uid),limit(50)),s=>{tickets=s.docs.map(d=>d.data()).sort((a,b)=>String(b.date).localeCompare(String(a.date)));render()},()=>{})}
+else{stopCart(false)}render()});
+
+/* ---------- caddie (via la base en ligne) ---------- */
+async function cmd(type,data){if(!cart||!user)return false;
+try{await addDoc(collection(db,'sc_caddies',cart.c,'commands'),{uid:user.uid,type,data:JSON.stringify(data||{}),token:cart.t,at:serverTimestamp()});return true}
+catch(e){if(e.code==='permission-denied'){toast('QR code expiré : rescannez le caddie');stopCart(true)}else toast('Pas de connexion internet');return false}}
+async function linkCart(){if(!cart||!user||!P)return;linked=false;S=null;tries=0;render();
+const ok=await cmd('login',{list:L(),budget:B()});if(ok)listenCart()}
+function listenCart(){if(cartUnsub)cartUnsub();
+cartUnsub=onSnapshot(doc(db,'sc_caddies',cart.c),s=>{const d=s.data();if(!d||d.user!==user.uid){if(linked)return sessionEnded();return}
+ linked=true;try{S=JSON.parse(d.state||'null')}catch(e){S=null}
+ if(S){if(S.event&&S.event.id>lastEv){if(lastEv&&S.event.who!=='pi')toast(S.event.msg);lastEv=S.event.id}
+  if(S.screen==='thx'&&S.receipt&&S.receipt.id!==lastRid&&sheet==='wait'){lastRid=S.receipt.id;sheet=S.receipt}
+  if(JSON.stringify(S.list)!==JSON.stringify(L()))saveProfile({list:S.list})}
+ render()},
+ e=>{if(linked)return sessionEnded();if(++tries>15){toast('Le caddie ne répond pas : vérifiez sa connexion internet');return stopCart(true)}setTimeout(()=>{if(cart&&!linked)listenCart()},1500)})}
+function sessionEnded(){const keep=sheet&&sheet.text?sheet:null;stopCart(true);sheet=keep;if(P)saveProfile({list:L().filter(l=>!l.d)});render()}
+function stopCart(clear){if(cartUnsub){cartUnsub();cartUnsub=null}linked=false;S=null;if(clear){cart=null;ls.set('cart',null)}stopCam();render()}
+async function saveProfile(x){if(!user)return;Object.assign(P,x);try{await updateDoc(doc(db,'sc_profiles',user.uid),x)}catch(e){}}
+function setCart(c,t){if(!c||!t)return toast('QR code non reconnu');cart={c,t};ls.set('cart',cart);tab='cart';stopCam();if(user&&P)linkCart();else{toast('Connectez-vous pour utiliser ce caddie');render()}}
+
+/* ---------- scanner : caméra en direct (BarcodeDetector, ou ZXing sur iPhone) ---------- */
+let cam=null;
+const hasCam=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+function loadZX(){return window.ZXing?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=ko;document.head.appendChild(s)})}
+async function startCam(){if(cam)return;const v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;
+try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;await v.play();let last='',lastT=0;
+ const hit=(fmt,raw)=>{if(raw===last&&Date.now()-lastT<2500)return;last=raw;lastT=Date.now();vib();onCode(fmt,raw)};
+ if('BarcodeDetector' in window){const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','qr_code']});
+  cam={v,stream,timer:setInterval(async()=>{try{const c=await det.detect(v);if(c.length)hit(c[0].format,c[0].rawValue)}catch(e){}},350)}}
+ else{await loadZX();const r=new ZXing.BrowserMultiFormatReader();cam={v,stream,zx:r};
+  r.decodeFromStream(stream,v,(res)=>{if(res)hit(res.getBarcodeFormat()===ZXing.BarcodeFormat.QR_CODE?'qr_code':'ean',res.getText())})}
+ render()}catch(e){toast('Caméra indisponible : autorisez-la ou tapez le code');cam=null}}
+function stopCam(){if(!cam)return;clearInterval(cam.timer);try{cam.zx&&cam.zx.reset()}catch(e){}cam.stream.getTracks().forEach(t=>t.stop());cam.v.remove();cam=null}
+function placeCam(){const slot=document.getElementById('camslot');if(slot&&cam&&cam.v.parentNode!==slot){slot.appendChild(cam.v);cam.v.play().catch(()=>{})}}
+function onCode(fmt,raw){if(fmt==='qr_code'||/^https?:/.test(raw)){try{const u=new URL(raw);return setCart(u.searchParams.get('c'),u.searchParams.get('t'))}catch(e){return toast('QR code non reconnu')}}onBarcode(raw)}
+async function onBarcode(code){code=String(code).replace(/\D/g,'').slice(0,14);if(!code)return;
+if(on()){if(await cmd('pending',{barcode:code}))toast('Envoyé au caddie : déposez l\'article');return}
+try{const s=await getDoc(doc(db,'sc_products',code));if(!s.exists())return toast('Produit non référencé');found={code,...s.data()};render()}catch(e){toast('Pas de connexion internet')}}
+
+/* ---------- affichage ---------- */
+function budBar(){const r=S.budget?S.total/S.budget:0,c=r>=1?'var(--bad)':r>=.75?'var(--warn)':'var(--ok)';return{w:Math.min(100,r*100),c,txt:!S.budget?'Pas de budget':r>=1?'Dépassé de '+eur(S.total-S.budget):'Reste '+eur(S.budget-S.total)}}
+function itemRow(i){return `<div class="row-i${S.last===i.code?' new':''}"><div class="th" style="background:${esc(i.col)}">${esc(ini(i.name))}</div><div class="nm"><b>${esc(i.name)}</b><small>${eur(i.price)}${i.qty>1?' · <span class="qty">×'+i.qty+'</span>':''}</small></div><div class="pr">${eur(i.price*i.qty)}</div></div>`}
+function render(){const keep={};appEl.querySelectorAll('input[id]').forEach(i=>keep[i.id]=i.value);const foc=document.activeElement&&document.activeElement.id;
+const sc=appEl.querySelector('.pc'),top=sc?sc.scrollTop:0,off=!navigator.onLine;
+let h=`<div class="top">${ICON}Smart Caddie<span class="st ${off?'off':on()?'on':''}">${off?'Hors ligne':on()?esc(S.cart)+' connecté':cart&&user?'Connexion…':'Pas de caddie'}</span></div><div class="pc">`;
+if(!ready)h+='<div class="spin"></div>';
+else if(!user){h+=`<div style="text-align:center;padding-top:10px">${ICON.replace('viewBox','width="64" height="64" viewBox')}<h3 style="margin-top:10px">Espace client</h3><p class="note" style="margin-top:6px">${cart?'Caddie trouvé ! Connectez-vous pour l\'utiliser.':'Votre compte garde vos points, vos tickets et votre liste, sur tous vos téléphones.'}</p></div>
+<div class="seg"><button class="${authMode==='login'?'on':''}" data-m="login">Se connecter</button><button class="${authMode==='reg'?'on':''}" data-m="reg">Créer un compte</button></div><form id="auth">
+<label class="f">Identifiant<input id="au" name="au" autocomplete="username" autocapitalize="none" maxlength="20" placeholder="ex. ylies35"></label>
+${authMode==='reg'?'<label class="f">Prénom<input id="an" name="an" autocomplete="given-name" maxlength="20" placeholder="Votre prénom"></label>':''}
+<label class="f">Code à 6 chiffres<input id="ac" name="ac" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="${authMode==='reg'?'new-password':'current-password'}"></label>
+${authMode==='reg'?'<label class="f">Confirmer le code<input id="ac2" name="ac2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password"></label>':''}
+<button class="cta green"${busy?' disabled':''}>${busy?'Patientez…':authMode==='reg'?'Créer mon compte':'Me connecter'}</button></form>`}
+else if(!P)h+='<div class="spin"></div>';
+else if(tab==='cart'&&!on()){h+=`<div class="hello"><small>${esc(P.username)}</small><h3>Bonjour ${esc(P.name)}</h3></div><div class="pts"><b>${P.points||0} pts</b><span>100 points = 1 € de remise<br>1 € dépensé = 10 points</span></div>
+<div class="card" style="text-align:center">${cart?'<div class="spin"></div><b>Connexion au caddie…</b><p class="note">Le caddie doit être allumé et relié à internet.</p><button class="cta flat" data-a="cancel">Annuler</button>':`<b style="font:700 18px Sora,Inter,sans-serif">Aucun caddie connecté</b><p class="note" style="margin:6px 0 4px">Sur l'écran du caddie, touchez « Continuer », puis scannez le QR code.</p>${hasCam()?'<button class="cta green" data-a="scanqr">Scanner le QR du caddie</button>':''}`}</div>
+<p class="note">En attendant, préparez votre liste et votre budget, ou vérifiez un prix avec le scanner.</p>`}
+else if(tab==='cart'){const b=budBar();
+h+=`<div class="hello"><small>${esc(S.cart)} · en direct</small><h3>Bonjour ${esc(P.name)}</h3></div><div class="mt"><small>Total du panier · ${S.count} article${S.count>1?'s':''}</small><div class="v">${eur(S.total)}</div>${S.disc?`<small>Remise fidélité −${eur(S.disc)}</small>`:''}<div class="bar"><i style="width:${b.w}%;background:${b.c==='var(--ok)'?'#9fdcc4':b.c}"></i></div><small style="display:block;margin-top:6px">${b.txt} · budget ${eur(S.budget)}</small></div>`;
+h+=`<div class="pts"><b>${S.points} pts</b><span>${S.step} points = 1 € de remise<br>1 € dépensé = ${S.rate} points</span><button class="sm" data-a="use"${S.points>=S.step&&S.sub-S.disc>=1?'':' disabled'}>Utiliser ${S.step}</button></div>`;
+h+=S.pending.map(p=>`<div class="pend"><div class="th" style="background:${esc(p.col)}">${esc(ini(p.name))}</div><div class="nm"><b style="font-size:14px">${esc(p.name)}</b><small>À déposer dans le caddie</small></div></div>`).join('');
+h+=S.items.slice().reverse().map(itemRow).join('')||'<p class="note" style="text-align:center;margin:24px 0">Panier vide. Scannez un produit avec le téléphone ou la douchette du caddie.</p>';
+h+=`<button class="cta" data-a="pay"${S.items.length&&!S.pending.length?'':' disabled'}>${S.pending.length?'Déposez les articles en attente':'Payer '+eur(S.total)}</button><button class="cta flat" data-a="quit">Libérer le caddie</button>`}
+else if(tab==='scan'){h+=`<h3>Scanner</h3><p class="note">${on()?'Le produit scanné s\'ajoute au caddie.':'Sans caddie : vérifiez un prix, ou scannez le QR code d\'un caddie.'}</p>`;
+h+=hasCam()?(cam?'<div class="cam" id="camslot"></div><button class="cta flat" data-a="camoff">Arrêter la caméra</button>':'<button class="cam" data-a="cam"><span>Activer la caméra</span></button>'):'<div class="cam"><span>Caméra non disponible sur ce navigateur</span></div>';
+if(found)h+=`<div class="card found"><div class="th" style="background:${esc(found.col)}">${esc(ini(found.name))}</div><div class="nm"><b>${esc(found.name)}</b><small>${esc(found.code)}</small></div><div class="pr" style="font-size:20px">${eur(found.price)}</div></div><button class="cta green" style="margin-top:0" data-a="addlist">Ajouter à ma liste</button>`;
+h+=`<p class="note" style="margin-top:12px">Ou tapez le code (les chiffres sous le code-barres) :</p><form class="fld" id="fc"><input id="code" inputmode="numeric" placeholder="3017620422003" maxlength="14"><button class="sm" style="height:48px;background:var(--ink);color:#fff">OK</button></form>`}
+else if(tab==='list'){const list=on()?S.list:L(),bud=on()?S.budget:B();h+=`<h3>Budget et liste</h3><div class="step"><button data-a="b-" aria-label="Baisser le budget">−</button><div style="text-align:center"><small class="note">Budget maximum</small><br><b>${eur(bud)}</b></div><button data-a="b+" aria-label="Augmenter le budget">+</button></div><form class="fld" id="fl"><input id="li" placeholder="Ajouter à la liste (ex. lait)" maxlength="24"><button class="sm" style="height:48px;background:var(--ink);color:#fff">Ajouter</button></form>${list.map((l,i)=>`<div class="li"><button data-l="${i}"><span class="ck${l.d?' on':''}"></span><span class="${l.d?'done':''}">${esc(l.t)}</span></button><button class="x" data-del="${i}" aria-label="Supprimer ${esc(l.t)}">×</button></div>`).join('')}<p class="note" style="margin-top:10px">${on()?'La liste s\'affiche sur l\'écran du caddie et se coche toute seule au scan.':'Enregistrée dans votre compte : elle sera envoyée au prochain caddie.'}</p>`}
+else{h+=`<h3>Mon compte</h3><div class="card"><b style="font:700 18px Sora,Inter,sans-serif">${esc(P.name)}</b><p class="note">Identifiant : ${esc(P.username)}</p><div class="pts" style="margin:10px 0 0"><b>${P.points||0} pts</b><span>soit ${eur(Math.floor((P.points||0)/100))} de remise disponible</span></div></div>
+<h3 style="font-size:19px;margin-top:18px">Mes tickets</h3>`+(tickets.length?tickets.map((r,i)=>`<button class="rc" data-r="${i}"><b>${eur(r.total)}</b> <small>· ${esc(new Date(r.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}))} · +${r.points} pts</small>${openRc===i?`<div class="tk">${esc(r.text)}</div>`:''}</button>`).join(''):'<p class="note">Aucun ticket pour l\'instant.</p>')+`<button class="cta flat" data-a="logout">Se déconnecter</button>`}
+h+='</div>';
+if(user&&P)h+=`<div class="nav">${[['cart','Caddie'],['scan','Scanner'],['list','Liste'],['me','Compte']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('')}</div>`;
+if(sheet==='pay'&&on())h+=`<div class="sheet"><div><h3 style="font-size:22px">Confirmer le paiement</h3><p class="note">${S.count} articles · ${esc(S.cart)}</p><div style="font:800 40px Sora,Inter,sans-serif;margin:10px 0">${eur(S.total)}</div><p style="font-size:14px;color:#0b6b49">+${Math.floor(S.total*S.rate)} points de fidélité</p><button class="cta" data-a="confirm">Payer</button><button class="cta flat" data-a="close">Annuler</button><p class="note" style="text-align:center">Projet étudiant : aucun vrai paiement n'est effectué.</p></div></div>`;
+if(sheet==='quit'&&on())h+=`<div class="sheet"><div><h3 style="font-size:22px">Libérer le caddie ?</h3><p class="note" style="margin:8px 0 4px">Le panier (${S.count} article${S.count>1?'s':''}) sera vidé. Remettez les articles en rayon.</p><button class="cta" data-a="quit">Libérer et vider</button><button class="cta flat" data-a="close">Annuler</button></div></div>`;
+if(sheet==='wait')h+=`<div class="sheet"><div style="text-align:center"><div class="spin"></div><b>Paiement en cours…</b></div></div>`;
+if(sheet&&sheet.text)h+=`<div class="sheet"><div style="text-align:center"><div class="ring">${CHECK}</div><h3 style="font-size:22px">Paiement accepté</h3><p class="note" style="margin:6px 0 10px">${eur(sheet.total)} · +${sheet.gained} points</p><div class="tk">${esc(sheet.text)}</div><button class="cta dark" data-a="close">Terminé</button></div></div>`;
+appEl.innerHTML=h;for(const k in keep){const i=document.getElementById(k);if(i)i.value=keep[k]}if(foc){const f=document.getElementById(foc);if(f)f.focus()}
+const n=appEl.querySelector('.pc');if(n)n.scrollTop=top;placeCam()}
+
+/* ---------- actions ---------- */
+appEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;vib();
+if(b.dataset.m){authMode=b.dataset.m;return render()}
+if(b.dataset.t){if(b.dataset.t!=='scan')stopCam();tab=b.dataset.t;found=null;return render()}
+if(b.dataset.r){openRc=openRc===+b.dataset.r?null:+b.dataset.r;return render()}
+if(b.dataset.l||b.dataset.del){const list=(on()?S.list:L()).map(x=>({...x}));if(b.dataset.l)list[+b.dataset.l].d=!list[+b.dataset.l].d;else list.splice(+b.dataset.del,1);
+ saveProfile({list});if(on())cmd('list',{items:list});return render()}
+const a=b.dataset.a;
+if(a==='cam')return startCam();
+if(a==='camoff'){stopCam();return render()}
+if(a==='scanqr'){tab='scan';render();return startCam()}
+if(a==='cancel')return stopCart(true);
+if(a==='addlist'&&found){const t=found.kw||found.name,list=L().slice();if(!list.some(l=>l.t.toLowerCase()===t.toLowerCase()))list.push({t,d:false});saveProfile({list});if(on())cmd('list',{items:list});toast('Ajouté à la liste : '+t);found=null;return render()}
+if(a==='use')cmd('use_points');
+if(a==='pay'){sheet='pay';render()}
+if(a==='confirm'){sheet='wait';render();if(!await cmd('checkout')){sheet=null;render()}setTimeout(()=>{if(sheet==='wait'){sheet=null;toast('Le caddie ne répond pas');render()}},15000)}
+if(a==='close'){sheet=null;render()}
+if(a==='quit'){if(on()&&S.count&&sheet!=='quit'){sheet='quit';return render()}sheet=null;await cmd('release');stopCart(true)}
+if(a==='b-'||a==='b+'){const v=Math.max(0,(on()?S.budget:B())+(a==='b+'?5:-5));saveProfile({budget:v});if(on())cmd('budget',{budget:v});render()}
+if(a==='logout'){if(on())await cmd('release');stopCart(true);authMode='login';await signOut(auth)}});
+appEl.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
+if(f.id==='auth')return doAuth(f);
+if(f.id==='fl'){const t=f.li.value.trim();if(!t)return;const list=(on()?S.list:L()).concat([{t,d:false}]).slice(0,40);saveProfile({list});if(on())cmd('list',{items:list});f.li.value='';render()}
+if(f.id==='fc'){const c=f.code.value;f.code.value='';onBarcode(c)}});
+addEventListener('online',render);addEventListener('offline',render);
+render();
+</script>
+</body>
+</html>

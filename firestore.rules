@@ -221,5 +221,60 @@ service cloud.firestore {
     match /{chemin=**}/groupes/{gid} {
       allow read: if admin();
     }
+    // ===================== Smart Caddie (smartcaddie.ptiteeco.fr/app) =====================
+    // Collections préfixées sc_ : n'interfèrent pas avec P'tite Éco.
+    function scPi() { return connecte() && exists(/databases/$(database)/documents/sc_pis/$(moi())); }
+    function scMonCaddie() { return get(/databases/$(database)/documents/sc_pis/$(moi())).data.cart; }
+    // Raspberry Pi d'un caddie : revendique son caddie au premier démarrage (une seule fois).
+    match /sc_pis/{uid} {
+      allow read: if connecte() && uid == moi();
+      allow create: if connecte() && uid == moi()
+        && request.resource.data.keys().hasOnly(['cart'])
+        && getAfter(/databases/$(database)/documents/sc_caddies/$(request.resource.data.cart)).data.owner == moi();
+    }
+    match /sc_caddies/{cartId} {
+      allow read: if connecte() && (resource.data.owner == moi() || resource.data.user == moi());
+      allow create: if connecte() && request.resource.data.owner == moi()
+        && getAfter(/databases/$(database)/documents/sc_pis/$(moi())).data.cart == cartId;
+      allow update: if connecte() && resource.data.owner == moi() && request.resource.data.owner == moi();
+      // Commandes envoyées par le téléphone : il faut le jeton du QR code affiché sur le caddie.
+      match /commands/{cmdId} {
+        allow create: if connecte()
+          && request.resource.data.keys().hasOnly(['uid','type','data','token','at'])
+          && request.resource.data.uid == moi()
+          && request.resource.data.type in ['login','pending','budget','list','use_points','checkout','release']
+          && request.resource.data.data is string && request.resource.data.data.size() < 4000
+          && request.resource.data.at == request.time
+          && request.resource.data.token == get(/databases/$(database)/documents/sc_caddies/$(cartId)).data.token;
+        allow read, delete: if connecte() && get(/databases/$(database)/documents/sc_caddies/$(cartId)).data.owner == moi();
+      }
+    }
+    // Compte client : identifiant, prénom, points, liste et budget (lisible hors ligne sur le téléphone).
+    match /sc_profiles/{uid} {
+      allow read: if connecte() && (uid == moi() || scPi());
+      allow create: if connecte() && uid == moi()
+        && request.resource.data.keys().hasOnly(['username','name','points','list','budget','created'])
+        && request.resource.data.points == 0
+        && request.resource.data.username is string && request.resource.data.username.size() <= 20
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20;
+      allow update: if connecte() && (
+        (uid == moi() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','list','budget'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 20
+          && request.resource.data.list is list && request.resource.data.list.size() <= 40)
+        || (scPi() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['points'])
+          && request.resource.data.points is int && request.resource.data.points >= 0
+          && get(/databases/$(database)/documents/sc_caddies/$(scMonCaddie())).data.user == uid));
+    }
+    // Tickets : écrits par le caddie, lisibles par le client.
+    match /sc_receipts/{rid} {
+      allow read: if connecte() && resource.data.uid == moi();
+      allow create: if scPi() && request.resource.data.cart == scMonCaddie()
+        && request.resource.data.uid == get(/databases/$(database)/documents/sc_caddies/$(scMonCaddie())).data.user;
+    }
+    // Catalogue publié par les caddies (prix consultables sans caddie).
+    match /sc_products/{code} {
+      allow read: if true;
+      allow write: if scPi();
+    }
   }
 }
