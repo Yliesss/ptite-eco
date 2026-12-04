@@ -662,6 +662,10 @@ let th=0;(function loop(){th+=.01;const x=250+130*Math.cos(th),y=135+55*Math.sin
  $('tag').setAttribute('cx',x);$('tag').setAttribute('cy',y);
  [...rings.children].forEach((c,i)=>c.setAttribute('r',Math.hypot(x-A[i][0],y-A[i][1])));
  $('xy').textContent=`x = ${((x-45)/80).toFixed(2)} m   y = ${((y-45)/80).toFixed(2)} m`;requestAnimationFrame(loop)})();
+// niveau secret : 5 appuis rapides sur le logo, ou taper « geii » au clavier
+(function(){let n=0,t=0,buf='';const go=()=>location.href='brawl.html';
+document.querySelectorAll('.logo').forEach(l=>l.addEventListener('click',()=>{const now=Date.now();n=now-t<600?n+1:1;t=now;if(n>=5){n=0;go()}}));
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;buf=(buf+e.key.toLowerCase()).slice(-4);if(buf==='geii')go()});})();
 </script>
 </body>
 </html>
