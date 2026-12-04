@@ -1,5 +1,6 @@
 # Smart Caddie — toujours en HTTPS
 RewriteEngine On
+RewriteBase /smartcaddie/
 RewriteCond %{SERVER_PORT} 80
 RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
 <IfModule mod_deflate.c>
