@@ -62,6 +62,8 @@ label.f input{display:block;width:100%;margin-top:4px}
 .pend{display:flex;align-items:center;gap:12px;background:#fff3e0;border:2px dashed var(--warn);border-radius:14px;padding:10px 12px;margin-bottom:10px}
 .pend small{color:#8a5300;font-size:13px}
 .rc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0;width:100%;text-align:left;display:block}
+.rc{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px}.rc .tk{grid-column:1/-1}.rch{text-align:left}
+.pdf{height:38px;padding:0 12px;border-radius:10px;background:#dff3ea;color:#0b6b49;font-weight:700;font-size:13px}
 .rc b{font:700 16px Sora,Inter,sans-serif}.rc small{color:var(--mute);font-size:13px}
 .tk{font:12.5px/1.5 "JetBrains Mono",Consolas,monospace;background:#fff;padding:12px;border-radius:4px;white-space:pre;overflow-x:auto;border-top:3px dashed #d9d3c8;text-align:left;margin-top:8px}
 .cam{position:relative;height:240px;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#2c4f46,#0f1f1b);margin:10px 0;display:grid;place-items:center;color:#fff;font-weight:600;text-align:center;width:100%}
@@ -203,6 +205,52 @@ if(adminMode)return openProduct(code);
 if(on()){if(await cmd('pending',{barcode:code}))toast('Envoyé au caddie : déposez l\'article');return}
 try{const s=await getDoc(doc(db,'sc_products',code));if(!s.exists()||s.data().deleted)return toast('Produit non référencé');found={code,...s.data()};render()}catch(e){toast('Pas de connexion internet')}}
 
+/* ---------- ticket en PDF (générateur PDF intégré, sans bibliothèque) ---------- */
+const WIN={'€':128,'‚':130,'„':132,'…':133,'Œ':140,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'œ':156,'Ÿ':159};
+function pdfStr(t){let o='';for(const ch of String(t)){let c=ch.charCodeAt(0);if(WIN[ch])c=WIN[ch];else if(c>255||(c>126&&c<160))c=63;
+ o+=c===40||c===41||c===92?'\\'+String.fromCharCode(c):c<32||c>126?'\\'+c.toString(8).padStart(3,'0'):String.fromCharCode(c)}return '('+o+')'}
+const HW={' ':.278,',':.278,'.':.278,'/':.278,':':.278,'-':.333,'+':.584,'°':.4,'€':.556,'0':.556,'1':.556,'2':.556,'3':.556,'4':.556,'5':.556,'6':.556,'7':.556,'8':.556,'9':.556};
+const money=x=>Number(x||0).toFixed(2).replace('.',',')+' €';
+function ticketPdf(r){const W=226.8,M=14,body=[];let y=0;const lines=[];
+ // contenu en lignes : [police, taille, texte gauche, texte droite, couleur]
+ const dt=r.date?new Date(r.date):new Date();
+ lines.push(['C',8.5,'Date',dt.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})]);
+ if(r.label||r.cart)lines.push(['C',8.5,'Caddie',r.label||r.cart]);
+ if(r.client)lines.push(['C',8.5,'Client',r.client]);
+ if(r.localId||r.id)lines.push(['C',8.5,'Ticket','n° '+(r.localId||r.id)]);
+ lines.push(['rule']);
+ if(Array.isArray(r.items)&&r.items.length){for(const i of r.items){const n=(i.qty>1?i.qty+'x ':'')+i.name;lines.push(['C',9,n.length>30?n.slice(0,29)+'…':n,money(i.price*i.qty)]);if(i.qty>1)lines.push(['C',7,'   '+i.qty+' x '+money(i.price),'',.45])}}
+ else for(const l of String(r.text||'').split('\n'))lines.push(['T',7.5,l,'']);
+ lines.push(['rule']);
+ if(r.discount)lines.push(['C',8.5,'Remise fidélité','-'+money(r.discount)]);
+ lines.push(['B',13,'TOTAL',money(r.total)]);
+ if(r.points)lines.push(['C',8.5,'Points gagnés','+'+r.points]);
+ const H=78+lines.reduce((a,l)=>a+(l[0]==='rule'?10:l[1]*1.55),0)+46;
+ // en-tête vert
+ body.push('0.106 0.31 0.267 rg 0 '+(H-58).toFixed(1)+' '+W+' 58 re f');
+ body.push('BT 1 1 1 rg /F2 15 Tf '+M+' '+(H-30)+' Td '+pdfStr('SMART CADDIE')+' Tj ET');
+ body.push('BT 0.62 0.86 0.77 rg /F1 8.5 Tf '+M+' '+(H-45)+' Td '+pdfStr('Ticket de caisse · smartcaddie.ptiteeco.fr')+' Tj ET');
+ y=H-76;
+ for(const l of lines){if(l[0]==='rule'){body.push('0.8 0.79 0.76 RG 0.6 w [2 2] 0 d '+M+' '+(y+3)+' m '+(W-M)+' '+(y+3)+' l S [] 0 d');y-=10;continue}
+  const [f,sz,left,right,g]=l,font=f==='B'?'/F2':f==='T'?'/F3':'/F1',col=g?g+' '+g+' '+g+' rg':'0.09 0.075 0.06 rg';
+  body.push('BT '+col+' '+font+' '+sz+' Tf '+M+' '+y.toFixed(1)+' Td '+pdfStr(left)+' Tj ET');
+  if(right){const w=[...String(right)].reduce((a,ch)=>a+(HW[ch]||(f==='B'?.6:.52)),0)*sz;body.push('BT '+col+' '+font+' '+sz+' Tf '+(W-M-w).toFixed(1)+' '+y.toFixed(1)+' Td '+pdfStr(right)+' Tj ET')}
+  y-=sz*1.55}
+ y-=10;body.push('BT 0.42 0.4 0.36 rg /F1 8 Tf '+M+' '+y.toFixed(1)+' Td '+pdfStr('Merci et à bientôt !')+' Tj ET');
+ body.push('BT 0.42 0.4 0.36 rg /F1 6.5 Tf '+M+' '+(y-12).toFixed(1)+' Td '+pdfStr('Projet étudiant BUT GEII · aucun vrai paiement')+' Tj ET');
+ const content=body.join('\n');
+ const objs=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+  '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H.toFixed(1)+'] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> >> /Contents 7 0 R >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>','<< /Length '+content.length+' >>\nstream\n'+content+'\nendstream'];
+ let out='%PDF-1.4\n';const off=[];objs.forEach((o,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+ const x=out.length;out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF';
+ return new Blob([Uint8Array.from(out,c=>c.charCodeAt(0))],{type:'application/pdf'})}
+async function downloadTicket(r){const blob=ticketPdf(r),name='ticket-smart-caddie-'+(r.localId||r.id||'')+'-'+new Date(r.date||Date.now()).toISOString().slice(0,10)+'.pdf';
+ const file=new File([blob],name,{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){try{await navigator.share({files:[file],title:'Ticket Smart Caddie'});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Ticket téléchargé en PDF')}
+
 /* ---------- affichage ---------- */
 function budBar(){const r=S.budget?S.total/S.budget:0,c=r>=1?'var(--bad)':r>=.75?'var(--warn)':'var(--ok)';return{w:Math.min(100,r*100),c,txt:!S.budget?'Pas de budget':r>=1?'Dépassé de '+eur(S.total-S.budget):'Reste '+eur(S.budget-S.total)}}
 function itemRow(i){return `<div class="row-i${S.last===i.code?' new':''}"><div class="th" style="background:${esc(i.col)}">${esc(ini(i.name))}</div><div class="nm"><b>${esc(i.name)}</b><small>${eur(i.price)}${i.qty>1?' · <span class="qty">×'+i.qty+'</span>':''}</small></div><div class="pr">${eur(i.price*i.qty)}</div></div>`}
@@ -237,7 +285,7 @@ if(found)h+=`<div class="card found"><div class="th" style="background:${esc(fou
 h+=`<p class="note" style="margin-top:12px">Ou tapez le code (les chiffres sous le code-barres) :</p><form class="fld" id="fc"><input id="code" inputmode="numeric" placeholder="3017620422003" maxlength="14"><button class="sm" style="height:48px;background:var(--ink);color:#fff">OK</button></form>`}
 else if(tab==='list'){const list=on()?S.list:L(),bud=on()?S.budget:B();h+=`<h3>Budget et liste</h3><div class="step"><button data-a="b-" aria-label="Baisser le budget">−</button><div style="text-align:center"><small class="note">Budget maximum</small><br><b>${eur(bud)}</b></div><button data-a="b+" aria-label="Augmenter le budget">+</button></div><form class="fld" id="fl"><input id="li" placeholder="Ajouter à la liste (ex. lait)" maxlength="24"><button class="sm" style="height:48px;background:var(--ink);color:#fff">Ajouter</button></form>${list.map((l,i)=>`<div class="li"><button data-l="${i}"><span class="ck${l.d?' on':''}"></span><span class="${l.d?'done':''}">${esc(l.t)}</span></button><button class="x" data-del="${i}" aria-label="Supprimer ${esc(l.t)}">×</button></div>`).join('')}<p class="note" style="margin-top:10px">${on()?'La liste s\'affiche sur l\'écran du caddie et se coche toute seule au scan.':'Enregistrée dans votre compte : elle sera envoyée au prochain caddie.'}</p>`}
 else{h+=`<h3>Mon compte</h3><div class="card"><b style="font:700 18px Sora,Inter,sans-serif">${esc(P.name)}</b><p class="note">Identifiant : ${esc(P.username)}</p><div class="pts" style="margin:10px 0 0"><b>${P.points||0} pts</b><span>soit ${eur(Math.floor((P.points||0)/100))} de remise disponible</span></div></div>
-<h3 style="font-size:19px;margin-top:18px">Mes tickets</h3>`+(tickets.length?tickets.map((r,i)=>`<button class="rc" data-r="${i}"><b>${eur(r.total)}</b> <small>· ${esc(new Date(r.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}))} · +${r.points} pts</small>${openRc===i?`<div class="tk">${esc(r.text)}</div>`:''}</button>`).join(''):'<p class="note">Aucun ticket pour l\'instant.</p>')+`<button class="cta flat" data-a="logout">Se déconnecter</button>`}
+<h3 style="font-size:19px;margin-top:18px">Mes tickets</h3>`+(tickets.length?tickets.map((r,i)=>`<div class="rc"><button class="rch" data-r="${i}"><b>${eur(r.total)}</b> <small>· ${esc(new Date(r.date).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}))} · +${r.points} pts</small></button><button class="pdf" data-pdf="${i}" aria-label="Télécharger le ticket en PDF">PDF</button>${openRc===i?`<div class="tk">${esc(r.text)}</div>`:''}</div>`).join(''):'<p class="note">Aucun ticket pour l\'instant.</p>')+`<button class="cta flat" data-a="logout">Se déconnecter</button>`}
 h+='</div>';
 if(user&&P)h+=`<div class="nav">${[['cart','Caddie'],['scan','Scanner'],['list','Liste'],['me','Compte']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-t="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join('')}</div>`;
 if(sheet==='pay'&&on())h+=`<div class="sheet"><div><h3 style="font-size:22px">Confirmer le paiement</h3><p class="note">${S.count} articles · ${esc(S.cart)}</p><div style="font:800 40px Sora,Inter,sans-serif;margin:10px 0">${eur(S.total)}</div><p style="font-size:14px;color:#0b6b49">+${Math.floor(S.total*S.rate)} points de fidélité</p><button class="cta" data-a="confirm">Payer</button><button class="cta flat" data-a="close">Annuler</button><p class="note" style="text-align:center">Projet étudiant : aucun vrai paiement n'est effectué.</p></div></div>`;
@@ -245,7 +293,7 @@ if(sheet==='quit'&&on())h+=`<div class="sheet"><div><h3 style="font-size:22px">L
 if(sheet==='pin')h+=`<div class="sheet"><div><h3 style="font-size:22px">Mode admin</h3><p class="note" style="margin:6px 0">Entrez le code admin du caddie. ${on()?'Le caddie le vérifie et active le mode admin sur ce téléphone.':'Connectez-vous d\'abord à un caddie : c\'est lui qui vérifie le code.'}</p><form id="fpin"><label class="f">Code admin<input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off"></label><button class="cta green"${on()?'':' disabled'}>Activer</button></form><button class="cta flat" data-a="close">Annuler</button></div></div>`;
 if(sheet==='prod'&&form)h+=`<div class="sheet"><div><h3 style="font-size:22px">${form.exists?'Modifier le produit':'Nouveau produit'}</h3><p class="note" style="margin:4px 0">Code ${esc(form.code)} · ${esc(form.info)}</p><form id="fprod"><label class="f">Nom<input id="pn" maxlength="40" value="${esc(form.name)}"></label><label class="f">Prix en €<input id="pp" inputmode="decimal" maxlength="8" value="${esc(form.price)}" placeholder="2,49"></label><label class="f">Mot-clé de la liste (ex. lait)<input id="pk" maxlength="24" value="${esc(form.kw)}"></label><button class="cta green">Enregistrer</button></form>${form.exists?'<button class="cta flat" style="color:var(--bad)" data-a="pdel">Supprimer ce produit</button>':''}<button class="cta flat" data-a="close">Annuler</button></div></div>`;
 if(sheet==='wait')h+=`<div class="sheet"><div style="text-align:center"><div class="spin"></div><b>Paiement en cours…</b></div></div>`;
-if(sheet&&sheet.text)h+=`<div class="sheet"><div style="text-align:center"><div class="ring">${CHECK}</div><h3 style="font-size:22px">Paiement accepté</h3><p class="note" style="margin:6px 0 10px">${eur(sheet.total)} · +${sheet.gained} points</p><div class="tk">${esc(sheet.text)}</div><button class="cta dark" data-a="close">Terminé</button></div></div>`;
+if(sheet&&sheet.text)h+=`<div class="sheet"><div style="text-align:center"><div class="ring">${CHECK}</div><h3 style="font-size:22px">Paiement accepté</h3><p class="note" style="margin:6px 0 10px">${eur(sheet.total)} · +${sheet.gained} points</p><div class="tk">${esc(sheet.text)}</div><button class="cta green" data-a="pdfnow">Télécharger le ticket en PDF</button><button class="cta dark" data-a="close">Terminé</button></div></div>`;
 appEl.innerHTML=h;for(const k in keep){const i=document.getElementById(k);if(i)i.value=keep[k]}if(foc){const f=document.getElementById(foc);if(f)f.focus()}
 const n=appEl.querySelector('.pc');if(n)n.scrollTop=top;placeCam()}
 
@@ -253,6 +301,7 @@ const n=appEl.querySelector('.pc');if(n)n.scrollTop=top;placeCam()}
 appEl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled)return;vib();
 if(b.dataset.m){authMode=b.dataset.m;return render()}
 if(b.dataset.t){if(b.dataset.t!=='scan')stopCam();tab=b.dataset.t;found=null;return render()}
+if(b.dataset.pdf!==undefined)return downloadTicket(tickets[+b.dataset.pdf]);
 if(b.dataset.r){openRc=openRc===+b.dataset.r?null:+b.dataset.r;return render()}
 if(b.dataset.l||b.dataset.del){const list=(on()?S.list:L()).map(x=>({...x}));if(b.dataset.l)list[+b.dataset.l].d=!list[+b.dataset.l].d;else list.splice(+b.dataset.del,1);
  saveProfile({list});if(on())cmd('list',{items:list});return render()}
@@ -269,6 +318,7 @@ if(a==='addlist'&&found){const t=found.kw||found.name,list=L().slice();if(!list.
 if(a==='use')cmd('use_points');
 if(a==='pay'){sheet='pay';render()}
 if(a==='confirm'){sheet='wait';render();if(!await cmd('checkout')){sheet=null;render()}setTimeout(()=>{if(sheet==='wait'){sheet=null;toast('Le caddie ne répond pas');render()}},15000)}
+if(a==='pdfnow'&&sheet&&sheet.text){const t=tickets.find(x=>x.localId===sheet.id);return downloadTicket(t||{...sheet,localId:sheet.id,points:sheet.gained,client:P&&P.name,date:new Date().toISOString()})}
 if(a==='close'){sheet=null;form=null;render()}
 if(a==='quit'){if(on()&&S.count&&sheet!=='quit'){sheet='quit';return render()}sheet=null;await cmd('release');stopCart(true)}
 if(a==='b-'||a==='b+'){const v=Math.max(0,(on()?S.budget:B())+(a==='b+'?5:-5));saveProfile({budget:v});if(on())cmd('budget',{budget:v});render()}

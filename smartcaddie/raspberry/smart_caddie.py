@@ -478,7 +478,9 @@ class Caddie:
                     db_run("UPDATE customers SET points=? WHERE id=?", (c["points"], c["id"]))
                 if c.get("uid") and CLOUD:   # ticket + points dans Firebase, avant de libérer le caddie
                     CLOUD.queue(("checkout", c["uid"], c["points"], {
-                        "uid": c["uid"], "cart": CART_ID, "localId": rid, "total": total, "points": gained,
+                        "uid": c["uid"], "cart": CART_ID, "label": CART_LABEL, "client": c["name"],
+                        "items": [{"name": i["name"], "qty": i["qty"], "price": float(i["price"])} for i in self.items],
+                        "discount": float(self.discount), "localId": rid, "total": total, "points": gained,
                         "text": text, "date": datetime.now().astimezone().isoformat(timespec="seconds")}))
                 else:
                     self._save_points(c)
