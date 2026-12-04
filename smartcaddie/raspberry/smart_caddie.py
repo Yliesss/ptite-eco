@@ -1204,6 +1204,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, CADDIE.goto("qr"))
             if action == "back":
                 return self.send(200, CADDIE.goto("wel"))
+            if action == "quit":
+                return self.send(200, CADDIE.release())
             if action == "remove":
                 return self.send(200, CADDIE.toggle_remove())
             if action.startswith("admin/"):
@@ -1333,6 +1335,11 @@ html,body{width:100%;height:100%;overflow:hidden;user-select:none;-webkit-user-s
 .pay{height:46px;border-radius:14px;background:var(--line);color:var(--mute);font:600 14px Inter,sans-serif}
 .rmb{height:46px;border-radius:14px;background:#fff;border:2px solid var(--bad);color:var(--bad);font:700 15px Inter,sans-serif}
 .rmb.on{background:var(--bad);color:#fff}
+.b2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qb{height:46px;border-radius:14px;background:var(--ink);color:#fff;font:700 15px Inter,sans-serif}
+.qc{background:#fff;border-radius:22px;padding:22px 24px;width:400px;text-align:center}.qc h3{font-size:24px}.qc p{color:var(--mute);margin:8px 0 18px}
+.qc .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.qc button{height:56px;border-radius:14px;font:700 17px Inter,sans-serif}
+.qc .yes{background:var(--bad);color:#fff}.qc .no{background:#f1eee8}
 .thx{height:100%;display:grid;place-items:center;text-align:center}
 .thx h2{font-size:40px;font-weight:800}.thx p{font-size:18px;color:var(--mute);margin-top:10px}
 /* overlays : PIN, administration, clavier virtuel */
@@ -1387,8 +1394,9 @@ h+=S.items.length?S.items.slice().reverse().map(i=>itemRow(i,S.last)).join(''):(
 h+=`</div><div class="side"><div class="tot"><small>Total</small><div class="v">${eur(S.total)}</div>${S.disc?`<div class="ds">Remise fidélité −${eur(S.disc)}</div>`:''}</div>
 <div class="bud"><div class="t"><span>Budget ${eur(S.budget)}</span><span style="color:${b.c}">${b.txt}</span></div><div class="bar"><i style="width:${b.w}%;background:${b.c}"></i></div></div>
 <div class="sl"><b>Liste de courses</b>${S.list.length?S.list.map(l=>`<div class="${l.d?'done':''}"><span class="ck${l.d?' on':''}"></span>${esc(l.t)}</div>`).join(''):'<div style="color:#a39d94">Ajoutez-la depuis le téléphone</div>'}</div>
-<div class="btns"><button class="rmb${S.remove?' on':''}" data-a="remove"${S.items.length?'':' disabled'}>${S.remove?'Annuler le retrait':'Retirer un article'}</button><button class="pay" disabled>${on?'Paiement sur votre téléphone':'Reconnectez votre téléphone'}</button></div></div></div>`}
+<div class="btns"><div class="b2"><button class="rmb${S.remove?' on':''}" data-a="remove"${S.items.length?'':' disabled'}>${S.remove?'Annuler':'Retirer'}</button><button class="qb" data-q>Quitter</button></div><button class="pay" disabled>${on?'Paiement sur votre téléphone':'Reconnectez votre téléphone'}</button></div></div></div>`}
 app.innerHTML=h+'</div>'}
+app.addEventListener('click',e=>{if(e.target.closest('[data-q]')){O={k:'quit'};drawO()}});
 app.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const r=await post('/api/pi/'+b.dataset.a);if(r&&!r.ok&&r.error)toast(r.error)});
 
 /* ---------- accès admin discret : appui long (2 s) sur le logo ---------- */
@@ -1403,6 +1411,7 @@ const FIELDS=[['barcode','Code-barres (scannez avec la douchette)'],['name','Nom
 const blank=()=>({barcode:'',name:'',price:'',keyword:''});
 const KB=['1234567890','azertyuiop','qsdfghjklm','wxcvbn,.-'];
 function drawO(){if(!O){ovl.innerHTML='';return}
+if(O.k==='quit'){ovl.innerHTML=`<div class="ov"><div class="qc"><h3>Quitter le caddie ?</h3><p>${S&&S.count?'Le panier ('+S.count+' article'+(S.count>1?'s':'')+') sera vidé et le téléphone déconnecté. Pensez à remettre les articles en rayon.':'Le téléphone sera déconnecté du caddie.'}</p><div class="row"><button class="no" data-qx>Annuler</button><button class="yes" data-qy>Quitter</button></div></div></div>`;return}
 if(O.k==='pin'){ovl.innerHTML=`<div class="ov"><div class="pin${O.err?' err':''}"><h3>Code administrateur</h3><div class="dots">${[0,1,2,3,4,5,6,7].slice(0,Math.max(4,O.v.length)).map(i=>`<i class="${i<O.v.length?'f':''}"></i>`).join('')}</div><div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-p="${n}">${n}</button>`).join('')}<button data-p="del" aria-label="Effacer">⌫</button><button data-p="0">0</button><button class="okk" data-p="ok">OK</button></div><button class="big lt" style="margin-top:10px;width:100%" data-p="x">Annuler</button></div></div>`;return}
 let h=`<div class="adm"><div class="ah"><h3>Administration</h3><button class="${O.tab==='p'?'on':''}" data-o="tab-p">Produits</button><button class="${O.tab==='t'?'on':''}" data-o="tab-t">Tickets</button><span class="sp"></span><button data-o="fs">${document.fullscreenElement?'Quitter le plein écran':'Plein écran'}</button><button data-o="quit">Quitter</button></div><div class="ab">`;
 if(O.tab==='p'){h+=`<div class="af">${FIELDS.map(([k,l])=>`<button class="fl${O.f===k?' on':''}" data-f="${k}"><small>${l}</small><span>${esc(O.form[k])}</span></button>`).join('')}<div class="fa"><button class="cl" data-o="clear">Vider</button><button class="sv" data-o="save">Enregistrer</button></div>${O.info?`<p class="note" style="margin-top:8px;font-size:13px;color:var(--mute)">${esc(O.info)}</p>`:''}</div>
@@ -1416,6 +1425,8 @@ async function reload(){const r=await adm('data');if(r&&r.ok){O.products=r.produ
 async function lookup(code){O.form=blank();O.form.barcode=code;O.info='Recherche…';drawO();const r=await adm('lookup',{barcode:code});if(!r||!r.ok)return;
 O.form={barcode:r.barcode,name:r.name||'',price:r.price!=null?String(r.price).replace('.',','):'',keyword:r.keyword||''};O.info=r.known?'Produit déjà au catalogue : modifiez et enregistrez.':r.name?'Nom trouvé sur Open Food Facts : ajoutez le prix.':'Produit inconnu : saisissez le nom et le prix.';O.f=r.known?null:(r.name?'price':'name');drawO()}
 ovl.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||!O)return;
+if(b.dataset.qx!==undefined){O=null;return drawO()}
+if(b.dataset.qy!==undefined){O=null;drawO();const r=await post('/api/pi/quit');if(r&&r.ok)toast('Caddie libéré, à bientôt !');return}
 if(b.dataset.p){const p=b.dataset.p;if(p==='x'){O=null;return drawO()}if(p==='del')O.v=O.v.slice(0,-1);else if(p==='ok'){const r=await post('/api/pi/admin/login',{pin:O.v});if(r&&r.ok){O={k:'adm',a:r.a,tab:'p',form:blank(),f:null,up:false,products:[],receipts:[],rid:null,info:''};await reload();return}O.v='';O.err=true;drawO();O.err=false;return}else if(O.v.length<8)O.v+=p;return drawO()}
 if(b.dataset.f){O.f=b.dataset.f;return drawO()}
 if(b.dataset.k){const k=b.dataset.k,f=O.f;if(k==='ok')O.f=null;else if(k==='up')O.up=!O.up;else if(k==='del')O.form[f]=O.form[f].slice(0,-1);else if(O.form[f].length<40){let c=O.up?k.toUpperCase():k;if(f==='barcode'&&!/[0-9]/.test(c))return;if(f==='price'&&!/[0-9,.]/.test(c))return;O.form[f]+=c;if(O.up&&/[a-z]/i.test(c))O.up=false}return drawO()}
@@ -1431,10 +1442,15 @@ if(o==='quit'){await adm('logout');O=null;drawO()}});
 
 /* ---------- douchette USB : elle « tape » le code puis Entrée ---------- */
 let buf='',bufT=0;
-document.addEventListener('keydown',async e=>{if(e.key==='Enter'){const code=buf;buf='';if(code.length<6)return;
+/* Douchette réglée en clavier américain (QWERTY) sur une Pi en AZERTY : la touche « 1 » arrive
+   comme « & », « 2 » comme « é », etc. On lit donc la touche physique (e.code = Digit1…),
+   avec en secours la table AZERTY -> chiffres. */
+const AZ={'&':'1','é':'2','"':'3',"'":'4','(':'5','-':'6','è':'7','_':'8','ç':'9','à':'0','§':'6','!':'8'};
+function digitOf(e){let m=/^(?:Digit|Numpad)([0-9])$/.exec(e.code||'');if(m)return m[1];if(/^[0-9]$/.test(e.key))return e.key;return AZ[e.key]||null}
+document.addEventListener('keydown',async e=>{if(e.key==='Enter'||e.code==='Enter'||e.code==='NumpadEnter'||e.keyCode===13){e.preventDefault();const code=buf;buf='';if(code.length<6)return;
 if(O&&O.k==='adm'){O.tab='p';return lookup(code)}if(O)return;
 const r=await post('/api/pi/scan',{barcode:code});if(r&&!r.ok)toast(r.error+(r.name?' : '+r.name:''));return}
-if(/^[0-9]$/.test(e.key)){if(Date.now()-bufT>500)buf='';buf+=e.key;bufT=Date.now()}});
+const d=digitOf(e);if(d!==null){e.preventDefault();if(Date.now()-bufT>500)buf='';buf+=d;bufT=Date.now()}});
 
 function connect(){const es=new EventSource('/api/events?pi=1');
 es.onopen=()=>{online=true;render()};
