@@ -3,6 +3,9 @@ name: Mise en ligne sur OVH
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'smartcaddie/**'
+      - '.github/workflows/deploy-smartcaddie.yml'
   workflow_dispatch:
 jobs:
   deploy:
