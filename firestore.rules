@@ -249,6 +249,15 @@ service cloud.firestore {
         allow read, delete: if connecte() && get(/databases/$(database)/documents/sc_caddies/$(cartId)).data.owner == moi();
       }
     }
+    // Session en cours : le caddie y écrit l'état du panier, le téléphone du client le lit.
+    match /sc_sessions/{uid} {
+      allow read: if connecte() && uid == moi();
+      allow create, update: if scPi()
+        && request.resource.data.keys().hasOnly(['cart','active','state'])
+        && request.resource.data.cart == scMonCaddie()
+        && (getAfter(/databases/$(database)/documents/sc_caddies/$(scMonCaddie())).data.user == uid
+          || get(/databases/$(database)/documents/sc_caddies/$(scMonCaddie())).data.user == uid);
+    }
     // Compte client : identifiant, prénom, points, liste et budget (lisible hors ligne sur le téléphone).
     match /sc_profiles/{uid} {
       allow read: if connecte() && (uid == moi() || scPi());

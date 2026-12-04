@@ -593,6 +593,7 @@ class Cloud(threading.Thread):
         self.expires = 0
         self.pushed = -1
         self.since = datetime.now(timezone.utc)
+        self.session_uid = None
         self.last_sync = 0
         self.root = f"projects/{FIREBASE_PROJECT}/databases/(default)/documents"
         self.base = "https://firestore.googleapis.com/v1/" + self.root
@@ -750,9 +751,17 @@ class Cloud(threading.Thread):
         if v == self.pushed:
             return
         st.pop("url", None)
-        self.commit([self.upd(f"sc_caddies/{CART_ID}", {
-            "owner": self.uid, "token": CADDIE.token, "user": c.get("uid") if c else None,
-            "state": json.dumps(st, ensure_ascii=False), "label": CART_LABEL})])
+        uid = c.get("uid") if c else None
+        js = json.dumps(st, ensure_ascii=False)
+        writes = [self.upd(f"sc_caddies/{CART_ID}", {
+            "owner": self.uid, "token": CADDIE.token, "user": uid, "state": js, "label": CART_LABEL})]
+        # Session du client : document lisible par son téléphone (sc_sessions/{uid}).
+        if self.session_uid and self.session_uid != uid:
+            writes.append(self.upd(f"sc_sessions/{self.session_uid}", {"cart": CART_ID, "active": False, "state": ""}))
+        if uid:
+            writes.append(self.upd(f"sc_sessions/{uid}", {"cart": CART_ID, "active": True, "state": js}))
+        self.commit(writes)
+        self.session_uid = uid
         self.pushed = v
 
     def run_jobs(self):

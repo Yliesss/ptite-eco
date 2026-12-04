@@ -149,14 +149,17 @@ try{await addDoc(collection(db,'sc_caddies',cart.c,'commands'),{uid:user.uid,typ
 catch(e){if(e.code==='permission-denied'){toast(linked?'QR code expiré : rescannez le caddie':'Caddie introuvable : vérifiez qu\'il est allumé et relié à internet, puis rescannez');stopCart(true)}else toast('Pas de connexion internet');return false}}
 async function linkCart(){if(!cart||!user||!P)return;linked=false;S=null;tries=0;render();
 const ok=await cmd('login',{list:L(),budget:B()});if(ok)listenCart()}
-function listenCart(){if(cartUnsub)cartUnsub();
-cartUnsub=onSnapshot(doc(db,'sc_caddies',cart.c),s=>{const d=s.data();if(!d||d.user!==user.uid){if(linked)return sessionEnded();return}
+function listenCart(){if(cartUnsub)cartUnsub();const myCart=cart.c;
+// Le caddie écrit l'état du panier dans sc_sessions/{uid} : document toujours lisible par ce compte.
+cartUnsub=onSnapshot(doc(db,'sc_sessions',user.uid),s=>{const d=s.data();
+ if(!d||!d.active||d.cart!==myCart){if(linked)return sessionEnded();return}
  linked=true;try{S=JSON.parse(d.state||'null')}catch(e){S=null}
  if(S){if(S.event&&S.event.id>lastEv){if(lastEv&&S.event.who!=='pi')toast(S.event.msg);lastEv=S.event.id}
   if(S.screen==='thx'&&S.receipt&&S.receipt.id!==lastRid&&sheet==='wait'){lastRid=S.receipt.id;sheet=S.receipt}
   if(JSON.stringify(S.list)!==JSON.stringify(L()))saveProfile({list:S.list})}
  render()},
- e=>{if(linked)return sessionEnded();if(++tries>15){toast('Le caddie ne répond pas : vérifiez sa connexion internet');return stopCart(true)}setTimeout(()=>{if(cart&&!linked)listenCart()},1500)})}
+ e=>{toast('Connexion perdue : '+(e.code||'erreur'));stopCart(false)});
+clearTimeout(listenCart.t);listenCart.t=setTimeout(()=>{if(cart&&!linked){toast('Le caddie ne répond pas : vérifiez qu\'il est allumé et relié à internet');stopCart(true)}},30000)}
 function sessionEnded(){const keep=sheet&&sheet.text?sheet:null;stopCart(true);sheet=keep;if(P)saveProfile({list:L().filter(l=>!l.d)});render()}
 function stopCart(clear){if(cartUnsub){cartUnsub();cartUnsub=null}linked=false;S=null;if(clear){cart=null;ls.set('cart',null)}stopCam();render()}
 async function saveProfile(x){if(!user)return;Object.assign(P,x);try{await updateDoc(doc(db,'sc_profiles',user.uid),x)}catch(e){}}
