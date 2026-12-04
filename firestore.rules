@@ -233,7 +233,7 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/sc_caddies/$(request.resource.data.cart)).data.owner == moi();
     }
     match /sc_caddies/{cartId} {
-      allow read: if connecte() && (resource.data.owner == moi() || resource.data.user == moi());
+      allow read: if connecte() && (resource == null || resource.data.owner == moi() || resource.data.user == moi());
       allow create: if connecte() && request.resource.data.owner == moi()
         && getAfter(/databases/$(database)/documents/sc_pis/$(moi())).data.cart == cartId;
       allow update: if connecte() && resource.data.owner == moi() && request.resource.data.owner == moi();

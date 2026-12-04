@@ -665,12 +665,25 @@ class Cloud(threading.Thread):
     def claim(self):
         """Au premier démarrage, ce Raspberry Pi revendique son caddie dans la base."""
         self.token()
-        doc = self.http("GET", f"{self.base}/sc_caddies/{CART_ID}")
+        try:
+            doc = self.http("GET", f"{self.base}/sc_caddies/{CART_ID}")
+        except RuntimeError as e:
+            if "HTTP 403" not in str(e):
+                raise
+            doc = None   # pas encore créé (ou pas à nous : la création échouera)
         if doc:
             owner = fs_py(doc["fields"].get("owner", {}))
             if owner != self.uid:
                 raise RuntimeError(f"{CART_ID} appartient déjà à un autre Raspberry Pi : lancez avec --caddie CADDIE_02")
             return
+        try:
+            self._create_caddie()
+        except RuntimeError as e:
+            if "HTTP 403" in str(e) or "ALREADY_EXISTS" in str(e) or "HTTP 409" in str(e):
+                raise RuntimeError(f"{CART_ID} appartient déjà à un autre Raspberry Pi : lancez avec --caddie CADDIE_02")
+            raise
+
+    def _create_caddie(self):
         self.commit([
             {"update": {"name": self.name(f"sc_caddies/{CART_ID}"),
                         "fields": {k: fs_val(v) for k, v in {"owner": self.uid, "token": CADDIE.token, "user": None,

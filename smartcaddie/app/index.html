@@ -143,7 +143,7 @@ else{stopCart(false)}render()});
 /* ---------- caddie (via la base en ligne) ---------- */
 async function cmd(type,data){if(!cart||!user)return false;
 try{await addDoc(collection(db,'sc_caddies',cart.c,'commands'),{uid:user.uid,type,data:JSON.stringify(data||{}),token:cart.t,at:serverTimestamp()});return true}
-catch(e){if(e.code==='permission-denied'){toast('QR code expiré : rescannez le caddie');stopCart(true)}else toast('Pas de connexion internet');return false}}
+catch(e){if(e.code==='permission-denied'){toast(linked?'QR code expiré : rescannez le caddie':'Caddie introuvable : vérifiez qu\'il est allumé et relié à internet, puis rescannez');stopCart(true)}else toast('Pas de connexion internet');return false}}
 async function linkCart(){if(!cart||!user||!P)return;linked=false;S=null;tries=0;render();
 const ok=await cmd('login',{list:L(),budget:B()});if(ok)listenCart()}
 function listenCart(){if(cartUnsub)cartUnsub();
