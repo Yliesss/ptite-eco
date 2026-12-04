@@ -384,7 +384,7 @@ footer a{color:#fff;text-decoration:none}
           <button class="btn" id="bCp">Copier</button>
           <button class="btn" id="bClr">Vider</button>
         </div>
-        <div id="qrw"><div id="qr"></div><p class="sm">Récapitulatif du panier à scanner avec un téléphone.<br><b style="color:var(--ink)">Démonstration — aucun paiement.</b></p></div>
+        <div id="qrw"><div id="qr"></div><p class="sm">Scannez avec votre téléphone : la liste de courses s'ouvre et se télécharge en fichier texte.<br><b style="color:var(--ink)">Démonstration — aucun paiement.</b></p></div>
       </div>
     </div>
   </div>
@@ -565,7 +565,8 @@ function render(){const L=$('blist');L.innerHTML='';let t=0,c=0;
 $('blist').onclick=e=>{const b=e.target.closest('button');if(!b)return;cart[b.dataset.i]=Math.max(0,cart[b.dataset.i]+ +b.dataset.d);render()};
 function recap(){let s='SMART CADDIE - Recapitulatif\n',t=0;for(const i in cart)if(cart[i]){s+=`${cart[i]} x ${P[i][1]}  ${fmt(cart[i]*P[i][2])}\n`;t+=cart[i]*P[i][2]}return s+'TOTAL '+fmt(t)+'\nDemonstration - aucun paiement'}
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1600)}
-$('bQr').onclick=()=>{if(!Object.values(cart).some(Boolean))return toast('Le panier est vide');const q=$('qr');q.innerHTML='';try{new QRCode(q,{text:recap(),width:120,height:120,colorDark:'#0f1f1a'});$('qrw').classList.add('on')}catch(e){toast('QR indisponible')}};
+function listUrl(){const h=location.hostname.endsWith('ptiteeco.fr')?location.origin+(location.pathname.startsWith('/smartcaddie')?'/smartcaddie':''):'https://smartcaddie.ptiteeco.fr';const d=Object.keys(cart).filter(i=>cart[i]).map(i=>i+'-'+cart[i]).join('.');return h+'/liste.html#'+d}
+$('bQr').onclick=()=>{if(!Object.values(cart).some(Boolean))return toast('Le panier est vide');const q=$('qr');q.innerHTML='';try{new QRCode(q,{text:listUrl(),width:140,height:140,colorDark:'#0f1f1a',correctLevel:QRCode.CorrectLevel.M});$('qrw').classList.add('on')}catch(e){toast('QR indisponible')}};
 $('bCp').onclick=async()=>{try{await navigator.clipboard.writeText(recap());toast('Récapitulatif copié')}catch(e){toast('Copie non autorisée par le navigateur')}};
 $('bClr').onclick=()=>{for(const k in cart)delete cart[k];render();toast('Panier vidé')};
 render();
