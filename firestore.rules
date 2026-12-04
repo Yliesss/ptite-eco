@@ -242,7 +242,7 @@ service cloud.firestore {
         allow create: if connecte()
           && request.resource.data.keys().hasOnly(['uid','type','data','token','at'])
           && request.resource.data.uid == moi()
-          && request.resource.data.type in ['login','pending','budget','list','use_points','checkout','release']
+          && request.resource.data.type in ['login','pending','budget','list','use_points','checkout','release','admin']
           && request.resource.data.data is string && request.resource.data.data.size() < 4000
           && request.resource.data.at == request.time
           && request.resource.data.token == get(/databases/$(database)/documents/sc_caddies/$(cartId)).data.token;
@@ -272,9 +272,23 @@ service cloud.firestore {
         && request.resource.data.uid == get(/databases/$(database)/documents/sc_caddies/$(scMonCaddie())).data.user;
     }
     // Catalogue publié par les caddies (prix consultables sans caddie).
+    // Mode admin du téléphone : accordé par un caddie après saisie de son code admin.
+    match /sc_admins/{uid} {
+      allow read: if connecte() && uid == moi();
+      allow create, update: if scPi() && request.resource.data.keys().hasOnly(['cart','at']);
+    }
     match /sc_products/{code} {
       allow read: if true;
       allow write: if scPi();
+      allow create, update: if connecte() && exists(/databases/$(database)/documents/sc_admins/$(moi()))
+        && request.resource.data.keys().hasOnly(['name','price','kw','col','updated','by','deleted'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && request.resource.data.price is number && request.resource.data.price >= 0 && request.resource.data.price < 10000
+        && request.resource.data.kw is string && request.resource.data.kw.size() <= 24
+        && request.resource.data.col is string && request.resource.data.col.size() <= 9
+        && request.resource.data.deleted is bool
+        && request.resource.data.by == moi() && request.resource.data.updated == request.time
+        && code.matches('[0-9]{6,14}');
     }
   }
 }

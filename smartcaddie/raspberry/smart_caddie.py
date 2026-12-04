@@ -70,7 +70,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -551,6 +551,8 @@ def phone_url(token):
 # Liaison avec la base en ligne (Firebase) — uniquement la bibliothèque standard
 # --------------------------------------------------------------------------
 def fs_val(v):
+    if isinstance(v, datetime):
+        return {"timestampValue": v.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")}
     if v is None:
         return {"nullValue": None}
     if isinstance(v, bool):
@@ -590,6 +592,8 @@ class Cloud(threading.Thread):
         self.uid = self.id_token = self.refresh = None
         self.expires = 0
         self.pushed = -1
+        self.since = datetime.now(timezone.utc)
+        self.last_sync = 0
         self.root = f"projects/{FIREBASE_PROJECT}/databases/(default)/documents"
         self.base = "https://firestore.googleapis.com/v1/" + self.root
 
@@ -696,14 +700,47 @@ class Cloud(threading.Thread):
     def publish_catalogue(self, codes=None):
         rows = db_all("SELECT * FROM products") if codes is None else \
             [r for c in codes for r in db_all("SELECT * FROM products WHERE barcode=?", (c,))]
+        now = datetime.now(timezone.utc)
         writes = [self.upd(f"sc_products/{r['barcode']}", {"name": r["name"], "price": float(r["price"]),
-                                                          "kw": r["keyword"] or "", "col": color_for(r["barcode"])})
+                                                          "kw": r["keyword"] or "", "col": color_for(r["barcode"]),
+                                                          "updated": now, "deleted": False})
                   for r in rows]
         if codes is not None:
             known = {r["barcode"] for r in rows}
             writes += [{"delete": self.name(f"sc_products/{c}")} for c in codes if c not in known]
         for i in range(0, len(writes), 400):
             self.commit(writes[i:i + 400])
+
+    def sync_products(self):
+        """Récupère les produits ajoutés ou modifiés depuis le mode admin du téléphone."""
+        q = {"structuredQuery": {"from": [{"collectionId": "sc_products"}], "where": {"fieldFilter": {
+            "field": {"fieldPath": "updated"}, "op": "GREATER_THAN", "value": fs_val(self.since)}}}}
+        r = self.http("POST", f"https://firestore.googleapis.com/v1/{self.root}:runQuery", q) or []
+        changed = False
+        for item in r:
+            d = item.get("document")
+            if not d:
+                continue
+            f = {k: fs_py(v) for k, v in d.get("fields", {}).items()}
+            code = d["name"].rsplit("/", 1)[1]
+            try:
+                ts = str(f.get("updated", "")).replace("Z", "")
+                if "." in ts:
+                    ts = ts.split(".")[0] + "." + ts.split(".")[1][:6]
+                up = datetime.fromisoformat(ts).replace(tzinfo=timezone.utc)
+                self.since = max(self.since, up)
+            except ValueError:
+                pass
+            if not f.get("by"):          # écrit par un caddie : déjà dans sa base
+                continue
+            if f.get("deleted"):
+                db_run("DELETE FROM products WHERE barcode=?", (code,))
+            else:
+                db_run("INSERT OR REPLACE INTO products VALUES(?,?,?,?)",
+                       (code, str(f.get("name", ""))[:40], round(float(f.get("price") or 0), 2), str(f.get("kw") or "")[:24]))
+            changed = True
+        if changed:
+            CADDIE.notify("Catalogue mis à jour depuis le téléphone", who="pi")
 
     def push_state(self):
         with CADDIE.cond:
@@ -747,6 +784,17 @@ class Cloud(threading.Thread):
         data = json.loads(f.get("data") or "{}")
         if f.get("token") != CADDIE.token:
             return CADDIE.notify("QR code expiré : rescannez le caddie")
+        if typ == "admin":
+            n, last = FAILS.get("admin:" + uid, (0, 0))
+            if n >= 5 and time.time() - last < 60:
+                return CADDIE.notify("Trop d'essais : réessayez dans une minute")
+            if not check_pin(str(data.get("pin", ""))):
+                FAILS["admin:" + uid] = (n + 1, time.time())
+                return CADDIE.notify("Code admin incorrect")
+            FAILS.pop("admin:" + uid, None)
+            self.commit([{"update": {"name": self.name(f"sc_admins/{uid}"),
+                                     "fields": {"cart": fs_val(CART_ID), "at": fs_val(datetime.now())}}}])
+            return CADDIE.notify("Mode admin activé sur ce téléphone")
         if typ == "login":
             prof = self.http("GET", f"{self.base}/sc_profiles/{uid}")
             if not prof:
@@ -781,6 +829,9 @@ class Cloud(threading.Thread):
                 self.run_jobs()
                 self.push_state()
                 busy = CADDIE.screen != "wel" or CADDIE.customer
+                if time.time() - self.last_sync > 20:
+                    self.sync_products()
+                    self.last_sync = time.time()
                 if time.time() - last_poll > (1.0 if busy else 4.0):
                     self.poll()
                     last_poll = time.time()
