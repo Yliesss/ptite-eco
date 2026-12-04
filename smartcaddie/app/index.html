@@ -148,7 +148,8 @@ async function cmd(type,data){if(!cart||!user)return false;
 try{await addDoc(collection(db,'sc_caddies',cart.c,'commands'),{uid:user.uid,type,data:JSON.stringify(data||{}),token:cart.t,at:serverTimestamp()});return true}
 catch(e){if(e.code==='permission-denied'){toast(linked?'QR code expiré : rescannez le caddie':'Caddie introuvable : vérifiez qu\'il est allumé et relié à internet, puis rescannez');stopCart(true)}else toast('Pas de connexion internet');return false}}
 async function linkCart(){if(!cart||!user||!P)return;linked=false;S=null;tries=0;render();
-const ok=await cmd('login',{list:L(),budget:B()});if(ok)listenCart()}
+const ok=await cmd('login',{list:L(),budget:B()});if(!ok)return;listenCart();
+const c0=cart.c;setTimeout(()=>{if(cart&&cart.c===c0&&!linked&&user)cmd('login',{list:L(),budget:B()})},8000)}
 function listenCart(){if(cartUnsub)cartUnsub();const myCart=cart.c;
 // Le caddie écrit l'état du panier dans sc_sessions/{uid} : document toujours lisible par ce compte.
 cartUnsub=onSnapshot(doc(db,'sc_sessions',user.uid),s=>{const d=s.data();

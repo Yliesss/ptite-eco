@@ -151,12 +151,15 @@ def db_init():
             cart TEXT, date TEXT, total REAL, points INTEGER, text TEXT);
         CREATE TABLE IF NOT EXISTS off_cache(barcode TEXT PRIMARY KEY, name TEXT);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, job TEXT NOT NULL);
         """)
         cols = [r[1] for r in db.execute("PRAGMA table_info(customers)")]
         if "username" not in cols:   # mise à niveau d'une ancienne base
             db.execute("ALTER TABLE customers ADD COLUMN username TEXT")
         if "code_hash" not in cols:
             db.execute("ALTER TABLE customers ADD COLUMN code_hash TEXT")
+        if "uid" not in cols:        # compte de l'appli en ligne (copie locale)
+            db.execute("ALTER TABLE customers ADD COLUMN uid TEXT")
         db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_username ON customers(username)")
         if not db.execute("SELECT 1 FROM settings WHERE key='pin'").fetchone():
             db.execute("INSERT INTO settings VALUES('pin',?)", (hash_pin(DEFAULT_PIN),))
@@ -213,6 +216,20 @@ def openfoodfacts_name(barcode):
                 return name
     except Exception as e:  # pas de réseau, timeout…
         print(f"[OpenFoodFacts] {e}")
+    return None
+
+
+def find_product_live(barcode):
+    """Base locale d'abord ; sinon la base en ligne (produit ajouté depuis le téléphone)."""
+    p = find_product(barcode)
+    if p or not CLOUD or not barcode:
+        return p
+    try:
+        if CLOUD.fetch_product(barcode):
+            print(f"[Catalogue] {barcode} récupéré depuis la base en ligne")
+            return find_product(barcode)
+    except Exception as e:
+        print(f"[Catalogue] {barcode} : {e}"[:200])
     return None
 
 
@@ -313,7 +330,7 @@ class Caddie:
         barcode = "".join(c for c in str(barcode) if c.isdigit())[:14]
         if not barcode:
             return {"ok": False, "error": "Code-barres vide"}
-        p = find_product(barcode)
+        p = find_product_live(barcode)
         if not p:
             name = openfoodfacts_name(barcode)
             with self.cond:
@@ -393,7 +410,7 @@ class Caddie:
 
     def pend(self, barcode):
         barcode = "".join(c for c in str(barcode) if c.isdigit())[:14]
-        p = find_product(barcode) if barcode else None
+        p = find_product_live(barcode) if barcode else None
         if not p:
             name = openfoodfacts_name(barcode) if barcode else None
             return {"ok": False, "error": f"Non référencé : {name or barcode or '?'}"}
@@ -450,15 +467,17 @@ class Caddie:
             gained = int(total * POINTS_PER_EURO) if c else 0
             text = self._ticket(c["name"] if c else None, total, gained)
             rid = db_run("INSERT INTO receipts(customer_id,cart,date,total,points,text) VALUES(?,?,?,?,?,?)",
-                         (c["id"] if c and not c.get("uid") else None, CART_ID, datetime.now().isoformat(timespec="seconds"),
+                         (c["id"] if c else None, CART_ID, datetime.now().isoformat(timespec="seconds"),
                           total, gained, text))
             os.makedirs(FILES_DIR, exist_ok=True)
             with open(os.path.join(FILES_DIR, f"ticket_{rid}.txt"), "w", encoding="utf-8") as f:
                 f.write(text)
             if c:
                 c["points"] += gained
+                if c.get("id"):
+                    db_run("UPDATE customers SET points=? WHERE id=?", (c["points"], c["id"]))
                 if c.get("uid") and CLOUD:   # ticket + points dans Firebase, avant de libérer le caddie
-                    CLOUD.jobs.append(("checkout", c["uid"], c["points"], {
+                    CLOUD.queue(("checkout", c["uid"], c["points"], {
                         "uid": c["uid"], "cart": CART_ID, "localId": rid, "total": total, "points": gained,
                         "text": text, "date": datetime.now().astimezone().isoformat(timespec="seconds")}))
                 else:
@@ -472,19 +491,25 @@ class Caddie:
             return {"ok": True, "receipt": self.receipt}
 
     def _save_points(self, c):
-        if c.get("uid"):
-            if CLOUD:
-                CLOUD.jobs.append(("points", c["uid"], c["points"]))
-        else:
+        if c.get("id"):
             db_run("UPDATE customers SET points=? WHERE id=?", (c["points"], c["id"]))
+        if c.get("uid") and CLOUD:
+            CLOUD.queue(("points", c["uid"], c["points"]))
 
-    def login_cloud(self, uid, name, points):
-        """Connexion d'un compte client de l'appli en ligne (Firebase)."""
+    def login_cloud(self, uid, name, points, username=""):
+        """Connexion d'un compte client de l'appli en ligne (Firebase), copié dans la base locale."""
+        row = db_one("SELECT id FROM customers WHERE uid=?", (uid,))
+        if row:
+            db_run("UPDATE customers SET name=?, points=? WHERE id=?", (name, int(points or 0), row["id"]))
+            lid = row["id"]
+        else:
+            lid = db_run("INSERT INTO customers(name,ukey,points,created,uid) VALUES(?,?,?,?,?)",
+                         (name, "fb:" + uid, int(points or 0), datetime.now().isoformat(timespec="seconds"), uid))
         with self.cond:
             if self.customer and self.customer.get("uid") != uid:
                 self._changed("Ce caddie est déjà utilisé", who="phone")
                 return
-            self.customer = {"id": None, "uid": uid, "ukey": uid, "name": name, "points": int(points or 0)}
+            self.customer = {"id": lid, "uid": uid, "ukey": uid, "name": name, "points": int(points or 0)}
             if self.screen in ("wel", "qr"):
                 self.screen = "shop"
             self._changed(f"Bonjour {name} !")
@@ -588,7 +613,7 @@ class Cloud(threading.Thread):
     def __init__(self):
         super().__init__(daemon=True)
         self.status = "connexion…"
-        self.jobs = []
+        self.wake = False
         self.uid = self.id_token = self.refresh = None
         self.expires = 0
         self.pushed = -1
@@ -712,6 +737,36 @@ class Cloud(threading.Thread):
         for i in range(0, len(writes), 400):
             self.commit(writes[i:i + 400])
 
+    def pull_catalogue(self):
+        """Copie locale complète du catalogue en ligne (dont les produits ajoutés au téléphone)."""
+        q = {"structuredQuery": {"from": [{"collectionId": "sc_products"}]}}
+        r = self.http("POST", f"https://firestore.googleapis.com/v1/{self.root}:runQuery", q) or []
+        n = 0
+        for item in r:
+            d = item.get("document")
+            if d:
+                self.store_product(d["name"].rsplit("/", 1)[1], {k: fs_py(v) for k, v in d.get("fields", {}).items()})
+                n += 1
+        print(f"  Catalogue : {n} produits copiés depuis la base en ligne")
+
+    @staticmethod
+    def store_product(code, f):
+        if not code.isdigit():
+            return
+        if f.get("deleted"):
+            db_run("DELETE FROM products WHERE barcode=?", (code,))
+        elif f.get("name"):
+            db_run("INSERT OR REPLACE INTO products VALUES(?,?,?,?)",
+                   (code, str(f["name"])[:40], round(float(f.get("price") or 0), 2), str(f.get("kw") or "")[:24]))
+
+    def fetch_product(self, code):
+        """Produit inconnu en local : on regarde tout de suite dans la base en ligne."""
+        d = self.http("GET", f"{self.base}/sc_products/{code}", auth=bool(self.uid))
+        if d and d.get("fields"):
+            self.store_product(code, {k: fs_py(v) for k, v in d["fields"].items()})
+            return True
+        return False
+
     def sync_products(self):
         """Récupère les produits ajoutés ou modifiés depuis le mode admin du téléphone."""
         q = {"structuredQuery": {"from": [{"collectionId": "sc_products"}], "where": {"fieldFilter": {
@@ -734,11 +789,7 @@ class Cloud(threading.Thread):
                 pass
             if not f.get("by"):          # écrit par un caddie : déjà dans sa base
                 continue
-            if f.get("deleted"):
-                db_run("DELETE FROM products WHERE barcode=?", (code,))
-            else:
-                db_run("INSERT OR REPLACE INTO products VALUES(?,?,?,?)",
-                       (code, str(f.get("name", ""))[:40], round(float(f.get("price") or 0), 2), str(f.get("kw") or "")[:24]))
+            self.store_product(code, f)
             changed = True
         if changed:
             CADDIE.notify("Catalogue mis à jour depuis le téléphone", who="pi")
@@ -764,9 +815,18 @@ class Cloud(threading.Thread):
         self.session_uid = uid
         self.pushed = v
 
+    def queue(self, job):
+        """Envoi à faire vers la base en ligne : gardé dans panier.db tant qu'il n'est pas parti
+        (pas d'internet = rien n'est perdu, tout part au retour de la connexion)."""
+        db_run("INSERT INTO outbox(job) VALUES(?)", (json.dumps(job, ensure_ascii=False),))
+        self.wake = True
+        with CADDIE.cond:
+            CADDIE.cond.notify_all()
+
     def run_jobs(self):
-        while self.jobs:
-            job = self.jobs[0]
+        self.wake = False
+        for row in db_all("SELECT id, job FROM outbox ORDER BY id"):
+            job = json.loads(row["job"])
             if job[0] == "points":
                 self.commit([self.upd(f"sc_profiles/{job[1]}", {"points": int(job[2])})])
             elif job[0] == "checkout":
@@ -776,7 +836,7 @@ class Cloud(threading.Thread):
                                          "fields": {k: fs_val(v) for k, v in rec.items()}}}])
             elif job[0] == "catalogue":
                 self.publish_catalogue(job[1])
-            self.jobs.pop(0)
+            db_run("DELETE FROM outbox WHERE id=?", (row["id"],))
 
     def poll(self):
         r = self.http("GET", f"{self.base}/sc_caddies/{CART_ID}/commands?pageSize=20&orderBy=at")
@@ -791,7 +851,9 @@ class Cloud(threading.Thread):
     def handle(self, f):
         uid, typ = f.get("uid"), f.get("type")
         data = json.loads(f.get("data") or "{}")
+        print(f"[Commande] {typ} de {str(uid)[:6]}…")
         if f.get("token") != CADDIE.token:
+            print("[Commande] ignorée : QR code d'une ancienne session")
             return CADDIE.notify("QR code expiré : rescannez le caddie")
         if typ == "admin":
             n, last = FAILS.get("admin:" + uid, (0, 0))
@@ -809,7 +871,7 @@ class Cloud(threading.Thread):
             if not prof:
                 return CADDIE.notify("Compte introuvable")
             p = {k: fs_py(v) for k, v in prof["fields"].items()}
-            CADDIE.login_cloud(uid, p.get("name") or p.get("username") or "Client", p.get("points", 0))
+            CADDIE.login_cloud(uid, p.get("name") or p.get("username") or "Client", p.get("points", 0), p.get("username", ""))
             if data.get("list") is not None:
                 CADDIE.set_list(data["list"])
             if data.get("budget") is not None:
@@ -828,36 +890,51 @@ class Cloud(threading.Thread):
             CADDIE.notify(r["error"])
 
     def run(self):
-        delay, last_poll = 2, 0
+        delay, last_poll, ready = 2, 0, False
         while True:
             try:
-                if not self.uid:
+                if not ready:
                     self.claim()
+                    self.pull_catalogue()
                     self.publish_catalogue()
+                    ready = True
                     print(f"  Base en ligne : connecté ({CART_ID}, compte {self.uid[:8]}…)")
-                self.run_jobs()
-                self.push_state()
-                busy = CADDIE.screen != "wel" or CADDIE.customer
-                if time.time() - self.last_sync > 20:
-                    self.sync_products()
-                    self.last_sync = time.time()
-                if time.time() - last_poll > (1.0 if busy else 4.0):
-                    self.poll()
-                    last_poll = time.time()
-                if self.status != "ok":
-                    self.status = "ok"
-                    with CADDIE.cond:
-                        CADDIE._changed()
-                delay = 2
+                ok = True
+                for name, fn, due in (("envoi", self.run_jobs, True),
+                                      ("état", self.push_state, True),
+                                      ("commandes", self.poll, time.time() - last_poll > (1.0 if (CADDIE.screen != "wel" or CADDIE.customer) else 3.0)),
+                                      ("catalogue", self.sync_products, time.time() - self.last_sync > 10)):
+                    if not due:
+                        continue
+                    try:          # une étape en erreur n'empêche pas les autres
+                        fn()
+                        if name == "commandes":
+                            last_poll = time.time()
+                        if name == "catalogue":
+                            self.last_sync = time.time()
+                    except Exception as e:
+                        ok = False
+                        print(f"[Base en ligne] {name} : {str(e)[:200]}")
+                        if name == "catalogue":
+                            self.last_sync = time.time()
+                if ok:
+                    delay = 2
+                    if self.status != "ok":
+                        self.status = "ok"
+                        with CADDIE.cond:
+                            CADDIE._changed()
+                else:
+                    raise RuntimeError("connexion instable")
                 with CADDIE.cond:
-                    CADDIE.cond.wait_for(lambda: CADDIE.version != self.pushed or self.jobs, timeout=0.5)
+                    CADDIE.cond.wait_for(lambda: CADDIE.version != self.pushed or self.wake, timeout=0.5)
             except Exception as e:
                 err = str(e)
                 if "appartient déjà" in err:
                     print("[Base en ligne]", err)
                     self.status = "erreur : " + err
                     return
-                print(f"[Base en ligne] {err[:200]}")
+                if err != "connexion instable":
+                    print(f"[Base en ligne] {err[:200]}")
                 if self.status != "hors ligne":
                     self.status = "hors ligne"
                     with CADDIE.cond:
@@ -992,12 +1069,12 @@ def admin_action(action, b):
         db_run("INSERT OR REPLACE INTO products VALUES(?,?,?,?)",
                (code, name, price, str(b.get("keyword", "")).strip().lower()[:24]))
         if CLOUD:
-            CLOUD.jobs.append(("catalogue", [code]))
+            CLOUD.queue(("catalogue", [code]))
         return {"ok": True}
     if action == "delete":
         db_run("DELETE FROM products WHERE barcode=?", (str(b.get("barcode", "")),))
         if CLOUD:
-            CLOUD.jobs.append(("catalogue", [str(b.get("barcode", ""))]))
+            CLOUD.queue(("catalogue", [str(b.get("barcode", ""))]))
         return {"ok": True}
     if action == "logout":
         ADMIN_TOKENS.pop(str(b.get("a")), None)
